@@ -62,9 +62,10 @@ class HelpdeskPerformancePatchTest < ActiveSupport::TestCase
     skip 'HelpdeskTicket not available' unless klass && klass.table_exists?
 
     time = Benchmark.measure do
-      count = Contact.joins(:tickets)
-                     .where(issues: { project_id: @project.id })
-                     .distinct.count(:id)
+      count = klass.joins(:issue)
+                   .where(issues: { project_id: @project.id })
+                   .where.not(:contact_id => nil)
+                   .distinct.count(:contact_id)
       assert count >= 0, 'Count should be non-negative'
     end
 

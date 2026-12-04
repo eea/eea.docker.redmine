@@ -1,10 +1,12 @@
-<%# EEA: Helpdesk 4.3.1 sidebar; use joins for COUNT and count distinct contacts. %>
+<%# EEA: Helpdesk 4.3.1 sidebar; count tickets and distinct contacts from helpdesk_tickets+issues only. %>
+<%# The Contact.joins(:tickets) variant took a 3-table join the optimizer plans as %>
+<%# contacts x issues (~200M probes) and hit the 120s DB read timeout on large projects. %>
 <% if User.current.allowed_to?(:view_helpdesk_tickets, @project) %>
     <% if tickets = HelpdeskTicket.joins(:issue).where(issues: { project_id: @project.id }) %>
-      <% customers = Contact.joins(:tickets).where(issues: { project_id: @project.id }).distinct %>
+      <% customer_count = HelpdeskTicket.joins(:issue).where(issues: { project_id: @project.id }).where.not(:contact_id => nil).distinct.count(:contact_id) %>
       <h3><%= l(:label_helpdesk_ticket_plural) %></h3>
       <p><span class="icon icon-helpdesk"><%= sprite_icon('icon-helpdesk', l(:text_helpdesk_ticket_count, :count => tickets.count), plugin: :redmine_contacts_helpdesk) %></span></p>
-      <p><span class="icon icon-company-contact"><%= sprite_icon('user', l(:text_helpdesk_contact_count, :count => customers.count)) %> </span></p>
+      <p><span class="icon icon-company-contact"><%= sprite_icon('user', l(:text_helpdesk_contact_count, :count => customer_count)) %> </span></p>
       <p><%# link_to(l(:label_report), {:controller => "helpdesk_reports", :action => "tickets_report", :project_id => @project}) %></p>
       <%= call_hook(:view_projects_show_helpdesk_sidebar_bottom, :project => @project) %>
     <% end %>
