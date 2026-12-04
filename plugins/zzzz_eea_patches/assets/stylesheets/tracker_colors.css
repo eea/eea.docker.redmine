@@ -37,9 +37,11 @@ a.issue[class*="taskman-tracker-color-"]::before {
   color: inherit;
 }
 
+/* Exclude td.subject: subtask/relation rows inside issue details rely on
+   core's idnt-N padding for the parent/child tree indentation. */
 table.list.issues tr.issue[class*="taskman-tracker-color-"] td.tracker,
 div.issue.details[class*="taskman-tracker-color-"] .tracker.attribute .value,
-div.issue.details[class*="taskman-tracker-color-"] .subject {
+div.issue.details[class*="taskman-tracker-color-"] .subject:not(td) {
   border-inline-start: 4px solid var(--taskman-tracker-color, #0065ff);
   padding-inline-start: 6px;
 }
