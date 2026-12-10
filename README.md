@@ -22,7 +22,7 @@ Dockerfile to build a [Redmine](http://www.redmine.org/) container image based o
 
 #### Version
 
-The default base image is `redmine:6.1.6@sha256:5f5ceb01f68aa45e3bd66606af7a07ec1919b6ff47ad387815f29ee29e2ce1ab` (Ruby 3.4.13, Rails 7.2.4).
+The default base image is `redmine:6.1.7@sha256:7f92743343ff61b293effb741f9c93cc894abd89be3a870108c8a4514a5568e2` (Ruby 3.4.13, Rails 7.2.4).
 See [the 6.1.6 upgrade review](docs/patch-notes/2026-11-redmine-6.1.6-upgrade.md)
 for patch decisions, validation commands and remaining checks.
 
@@ -186,7 +186,7 @@ automatically by `compose_gemfile_from_plugins.rb` in this mode.
 Switch back off:
 
 ```bash
-REDMINE_BASE_IMAGE=redmine:6.1.6@sha256:5f5ceb01f68aa45e3bd66606af7a07ec1919b6ff47ad387815f29ee29e2ce1ab MT_NO_PLUGINS=1 \
+REDMINE_BASE_IMAGE=redmine:6.1.7@sha256:7f92743343ff61b293effb741f9c93cc894abd89be3a870108c8a4514a5568e2 MT_NO_PLUGINS=1 \
 docker compose -f test/docker-compose.yml -f test/docker-compose.amd64.yml up -d --build
 ```
 

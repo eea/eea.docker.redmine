@@ -35,7 +35,7 @@ services:
       context: ../.
       target: ${REDMINE_BUILD_TARGET:-runtime}
       args:
-        REDMINE_BASE: ${REDMINE_BASE_IMAGE:-redmine:6.1.6@sha256:5f5ceb01f68aa45e3bd66606af7a07ec1919b6ff47ad387815f29ee29e2ce1ab}
+        REDMINE_BASE: ${REDMINE_BASE_IMAGE:-redmine:6.1.7@sha256:7f92743343ff61b293effb741f9c93cc894abd89be3a870108c8a4514a5568e2}
         RUBY_REQUIRED_PREFIX: ${RUBY_REQUIRED_PREFIX:-3.4.13}
     entrypoint:
     - /bin/bash
@@ -120,7 +120,7 @@ services:
       context: ../.
       target: ${REDMINE_BUILD_TARGET:-runtime}
       args:
-        REDMINE_BASE: ${REDMINE_BASE_IMAGE:-redmine:6.1.6@sha256:5f5ceb01f68aa45e3bd66606af7a07ec1919b6ff47ad387815f29ee29e2ce1ab}
+        REDMINE_BASE: ${REDMINE_BASE_IMAGE:-redmine:6.1.7@sha256:7f92743343ff61b293effb741f9c93cc894abd89be3a870108c8a4514a5568e2}
         RUBY_REQUIRED_PREFIX: ${RUBY_REQUIRED_PREFIX:-3.4.13}
     environment:
       REDMINE_DB_MYSQL: mysql
