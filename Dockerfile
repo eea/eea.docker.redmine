@@ -191,11 +191,14 @@ RUN chmod 0755 /start_redmine.sh
 # Non-root runtime: server, jobs, migrate and plugins-init all run as
 # redmine (uid/gid 999). Re-chown the runtime-written files that the COPYs
 # above created root-owned, so the entrypoint needs no CAP_DAC_OVERRIDE.
+# plugins/ and theme_overrides/ are re-owned in full: the addon-sync step
+# (start_redmine.sh) rm -rf's image-local plugin dirs to replace them with
+# symlinks into the mounted /addons, which fails without write ownership.
 RUN set -euo pipefail \
   && touch /etc/environment \
   && chown redmine:redmine /etc/environment /etc/default/cron \
   && chmod 600 /etc/environment \
-  && chown redmine:redmine ${REDMINE_PATH}/config/recurring.yml
+  && chown -R redmine:redmine ${REDMINE_PATH}/plugins ${REDMINE_PATH}/theme_overrides ${REDMINE_PATH}/config
 
 USER redmine
 
