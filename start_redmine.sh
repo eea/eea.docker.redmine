@@ -389,6 +389,11 @@ apply_a1_theme_backport_overrides() {
 
 start_cron_background() {
   if [ "${START_CRON}" = "1" ]; then
+    if [ "$(id -u)" -ne 0 ]; then
+      echo "ERROR: START_CRON=1 requires a root entrypoint (cron daemon, rsyslog, /etc/crontab)." >&2
+      echo "Non-root deployments run recurring tasks via Solid Queue (START_SOLID_QUEUE=1)." >&2
+      exit 1
+    fi
     touch /etc/crontab /etc/cron.*/*
     if [ -n "${RESTART_CRON:-}" ] && [ "$(grep -c 'rails server' /var/redmine_jobs.txt)" -eq 0 ] ; then
       echo "${RESTART_CRON} kill -2 \$(ps -fu redmine | grep 'rails server' | grep -v grep | awk '{print \$2}')" >> /var/redmine_jobs.txt
@@ -418,6 +423,11 @@ run_jobs_only_foreground() {
   fi
 
   if [ "${START_CRON}" = "1" ]; then
+    if [ "$(id -u)" -ne 0 ]; then
+      echo "ERROR: START_CRON=1 requires a root entrypoint (cron daemon, rsyslog, /etc/crontab)." >&2
+      echo "Non-root deployments run recurring tasks via Solid Queue (START_SOLID_QUEUE=1)." >&2
+      exit 1
+    fi
     touch /etc/crontab /etc/cron.*/*
     crontab /var/redmine_jobs.txt
     chmod 600 /etc/crontab

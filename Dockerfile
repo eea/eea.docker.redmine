@@ -188,11 +188,25 @@ COPY plugins/zzzz_eea_patches/app/views/banner/_project_body_bottom.html.erb \
 COPY start_redmine.sh /start_redmine.sh
 RUN chmod 0755 /start_redmine.sh
 
+# Non-root runtime: server, jobs, migrate and plugins-init all run as
+# redmine (uid/gid 999). Re-chown the runtime-written files that the COPYs
+# above created root-owned, so the entrypoint needs no CAP_DAC_OVERRIDE.
+RUN set -euo pipefail \
+  && touch /etc/environment \
+  && chown redmine:redmine /etc/environment /etc/default/cron \
+  && chmod 600 /etc/environment \
+  && chown redmine:redmine ${REDMINE_PATH}/config/recurring.yml
+
+USER redmine
+
 ENTRYPOINT ["/start_redmine.sh"]
 CMD []
 
 
 FROM runtime AS ci-runtime
+
+# CI test stages (docker-compose exec, test gem installs) still run as root.
+USER root
 
 # Startup honors this empty value when writing local Bundler settings for CI.
 ENV BUNDLE_WITHOUT=
