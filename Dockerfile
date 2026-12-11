@@ -134,6 +134,10 @@ COPY --from=gems /usr/src/redmine/Gemfile.lock /usr/src/redmine/Gemfile.lock
 # OSS plugins and themes checked out / embedded in the build stage.
 COPY --from=build ${REDMINE_PATH}/plugins ${REDMINE_PATH}/plugins
 COPY --from=build ${REDMINE_PATH}/themes ${REDMINE_PATH}/themes
+# Empty ownership placeholder created by install_core_plugins.sh (build
+# stage); the runtime repo-sync crons write git mirrors into it via the
+# /var/local/redmine volume.
+COPY --from=build ${REDMINE_LOCAL_PATH} ${REDMINE_LOCAL_PATH}
 
 # The build stage chowns the whole app tree redmine:redmine; the COPYs above
 # re-rooted parts of it, so restore the same ownership for the runtime.
