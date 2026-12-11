@@ -25,6 +25,10 @@ ENV REDMINE_PATH=/usr/src/redmine \
 ARG RUBY_REQUIRED_PREFIX
 RUN ruby -e 'req = "'"${RUBY_REQUIRED_PREFIX}"'"; abort("Ruby #{req}x is required, got #{RUBY_VERSION}") unless RUBY_VERSION.start_with?(req)'
 
+# Build hosts may have broken or absent IPv6 egress; force IPv4 for apt so
+# image builds do not depend on the builder's IPv6 connectivity.
+RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99-force-ipv4
+
 # Optional: bake RedmineUP assets into the image.
 ARG PLUGINS_URL=
 ARG PLUGINS_USER=
