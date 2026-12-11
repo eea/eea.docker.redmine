@@ -213,6 +213,16 @@ setup_runtime_environment() {
   export SECRET_KEY_BASE="${secret_key_base_value}"
 
   mkdir -p "${REDMINE_PATH}"
+  if [ -L "${REDMINE_PATH}/themes" ]; then
+    mkdir -p /var/local/redmine/themes /var/local/redmine/log /var/local/redmine/config-cache /var/local/redmine/tmp 2>/dev/null || true
+  fi
+  for cfg in configuration.yml recurring.yml; do
+    if [ ! -f "${REDMINE_PATH}/config/${cfg}" ]; then
+      cat "${REDMINE_PATH}/config/${cfg}.sample" > "${REDMINE_PATH}/config/${cfg}" 2>/dev/null || true
+      chown redmine:redmine "${REDMINE_PATH}/config/${cfg}" 2>/dev/null || true
+      chmod 600 "${REDMINE_PATH}/config/${cfg}" 2>/dev/null || true
+    fi
+  done
   : > "${REDMINE_PATH}/.profile"
 
   append_profile_export() {
@@ -301,6 +311,7 @@ ${env_name}:
   read_timeout: ${db_read_timeout}
   write_timeout: ${db_write_timeout}
   checkout_timeout: ${db_checkout_timeout}
+  schema_cache_path: /var/local/redmine/schema-cache.yml
   encoding: utf8mb4
 EOF
   }
@@ -496,8 +507,8 @@ ensure_bundle_ready() {
 
   if [ "${FAST_BOOT}" != "1" ]; then
     echo "Bundle check failed, attempting online runtime bundle install"
-    bundle install --jobs 4 --no-cache
-    bundle clean --force
+    BUNDLE_FROZEN=false bundle install --jobs 4 --no-cache
+    BUNDLE_FROZEN=false bundle clean --force
     return 0
   fi
 
@@ -761,7 +772,7 @@ last_line=$(sed -n '/smtp_settings/,/^$/p' ${REDMINE_PATH}/config/configuration.
 let last_part=${first_line}+${last_line}-1
 tail --lines=+$last_part ${REDMINE_PATH}/config/configuration.yml >> /tmp/configuration.yml
 diff /tmp/configuration.yml ${REDMINE_PATH}/config/configuration.yml || true
-mv /tmp/configuration.yml ${REDMINE_PATH}/config/configuration.yml
+cat /tmp/configuration.yml > ${REDMINE_PATH}/config/configuration.yml
 
 
 # delete empty plugin artifacts only when the cache mount is writable
@@ -925,8 +936,8 @@ if [ "${RUNTIME_ADDONS_CHANGED}" = "1" ] || ! bundle check >/dev/null 2>&1; then
 
   if [ "${FAST_BOOT}" != "1" ]; then
     echo "Installing runtime plugin/theme gem dependencies"
-    bundle install --jobs 4 --no-cache
-    bundle clean --force
+    BUNDLE_FROZEN=false bundle install --jobs 4 --no-cache
+    BUNDLE_FROZEN=false bundle clean --force
   else
     echo "Runtime gem installation is disabled (FAST_BOOT=${FAST_BOOT})."
     echo "Build a complete image with all gems/plugins/themes baked in, or set FAST_BOOT=0 for runtime bundle install."
