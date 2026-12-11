@@ -200,6 +200,43 @@ RUN set -euo pipefail \
   && chmod 600 /etc/environment \
   && chown -R redmine:redmine ${REDMINE_PATH}/plugins ${REDMINE_PATH}/theme_overrides ${REDMINE_PATH}/config
 
+# Read-only root filesystem: the chart mounts an emptyDir at
+# /var/local/redmine; runtime writes go through symlinks into that volume so
+# the container rootfs can be read-only. database.yml is created at boot (no
+# file in the image), so its symlink dangles until the first entrypoint run.
+RUN set -euo pipefail \
+  && L=${REDMINE_LOCAL_PATH} \
+  && mkdir -p "${L}/config-cache" "${L}/tmp" \
+  && { [ -e ${REDMINE_PATH}/.profile ] && mv ${REDMINE_PATH}/.profile "${L}/profile" || : > "${L}/profile"; } \
+  && mv /etc/environment "${L}/environment" \
+  && mv /etc/default/cron "${L}/default-cron" \
+  && mv ${REDMINE_PATH}/config/configuration.yml "${L}/configuration.yml" \
+  && mv ${REDMINE_PATH}/config/recurring.yml "${L}/recurring.yml" \
+  && cp "${L}/configuration.yml" ${REDMINE_PATH}/config/configuration.yml.sample \
+  && cp "${L}/recurring.yml" ${REDMINE_PATH}/config/recurring.yml.sample \
+  && { [ -e ${REDMINE_PATH}/db/schema.rb ] && mv ${REDMINE_PATH}/db/schema.rb "${L}/schema.rb" || : > "${L}/schema.rb"; } \
+  && { [ -e ${REDMINE_PATH}/db/.schema_cache.yml ] && mv ${REDMINE_PATH}/db/.schema_cache.yml "${L}/schema-cache.yml" || : > "${L}/schema-cache.yml"; } \
+  && { [ -e ${REDMINE_PATH}/log ] && mv ${REDMINE_PATH}/log "${L}/log" || mkdir -p "${L}/log"; } \
+  && { [ -e ${REDMINE_PATH}/themes ] && mv ${REDMINE_PATH}/themes "${L}/themes" || mkdir -p "${L}/themes"; } \
+  && ln -s "${L}/environment" /etc/environment \
+  && ln -s "${L}/default-cron" /etc/default/cron \
+  && ln -s "${L}/profile" ${REDMINE_PATH}/.profile \
+  && ln -s "${L}/database.yml" ${REDMINE_PATH}/config/database.yml \
+  && ln -s "${L}/configuration.yml" ${REDMINE_PATH}/config/configuration.yml \
+  && ln -s "${L}/recurring.yml" ${REDMINE_PATH}/config/recurring.yml \
+  && ln -s "${L}/schema.rb" ${REDMINE_PATH}/db/schema.rb \
+  && ln -s "${L}/schema-cache.yml" ${REDMINE_PATH}/db/schema-cache.yml \
+  && chmod 755 "${REDMINE_PATH}/db" \
+  && ln -s "${L}/config-cache" ${REDMINE_PATH}/config/cache \
+  && ln -s "${L}/log" ${REDMINE_PATH}/log \
+  && ln -s "${L}/themes" ${REDMINE_PATH}/themes \
+  && chown -R redmine:redmine "${L}" \
+  && chmod 600 "${L}/environment" "${L}/profile" "${L}/configuration.yml" "${L}/recurring.yml"
+
+# 755 so the redmine user can traverse into config/ (read-only rootfs: the
+# entrypoint writes the boot-created files through the emptyDir symlink).
+RUN chmod 755 ${REDMINE_PATH}/config
+
 USER redmine
 
 ENTRYPOINT ["/start_redmine.sh"]
@@ -213,6 +250,8 @@ USER root
 
 # Startup honors this empty value when writing local Bundler settings for CI.
 ENV BUNDLE_WITHOUT=
+ENV TMPDIR=/var/local/redmine/tmp
+ENV BUNDLE_FROZEN=true
 
 # CI-only additions (kept out of production runtime image)
 RUN set -euo pipefail \
