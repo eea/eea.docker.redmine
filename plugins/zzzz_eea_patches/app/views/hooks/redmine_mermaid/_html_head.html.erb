@@ -1,6 +1,6 @@
 <%= stylesheet_link_tag 'mermaid', plugin: 'redmine_mermaid' %>
 <script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
 
 // The browser cannot list this folder directly; the file list must be generated from Ruby/ERB.
 
@@ -62,7 +62,7 @@ mermaid.registerIconPacks(
 
 
 
-mermaid.initialize({ startOnLoad: false, theme: 'default' });
+mermaid.initialize({ startOnLoad: false });
 
 const MERMAID_CODE_SELECTOR = 'pre > code[data-language="mermaid"], pre > code.language-mermaid, pre > code.mermaid';
 const MERMAID_BLOCK_SELECTOR = 'pre.mermaid:not([data-processed]), div.mermaid:not([data-processed])';
@@ -128,6 +128,19 @@ function collectMermaidNodes(scope) {
   return nodes;
 }
 
+function preserveDiagramSize(nodes) {
+  nodes.forEach(function(node) {
+    const svg = node.querySelector('svg');
+    const viewBox = svg && svg.viewBox && svg.viewBox.baseVal;
+    if (!viewBox || viewBox.width <= 0) return;
+
+    // Mermaid sets width="100%"; large diagrams become unreadable when shrunk
+    // to the Redmine content column. Use the SVG's own width and let it scroll.
+    svg.style.width = `${Math.ceil(viewBox.width)}px`;
+    svg.style.maxWidth = 'none';
+  });
+}
+
 async function renderMermaid(scope) {
   if (renderInProgress) {
     renderPending = true;
@@ -140,6 +153,7 @@ async function renderMermaid(scope) {
   renderInProgress = true;
   try {
     await mermaid.run({ nodes: nodes });
+    preserveDiagramSize(nodes);
   } catch (error) {
     console.error('redmine_mermaid: failed to render diagram(s)', error);
   } finally {
@@ -171,6 +185,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const observer = new MutationObserver(function(mutations) {
     for (const mutation of mutations) {
+      // Redmine inserts the AJAX response directly into .wiki-preview. The
+      // added nodes do not always match the selectors at this point, so scan
+      // after any preview content update.
+      if (mutation.target.nodeType === Node.ELEMENT_NODE &&
+          mutation.target.closest('.wiki-preview')) {
+        scheduleMermaidRender();
+        return;
+      }
+
       for (const node of mutation.addedNodes) {
         if (containsMermaidContent(node)) {
           scheduleMermaidRender();
