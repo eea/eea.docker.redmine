@@ -132,6 +132,8 @@ The Dockerfile is intentionally split into clear stages:
 2. `gems`: runs `bundle install` (cached stage).
 3. `runtime`: copies bundled gems and app config/scripts, wires SolidQueue integration, then sets entrypoint.
 4. `ci-runtime`: extends `runtime` with CI-only test dependencies for Jenkins.
+   See [the CI Bundler lockfile decision](docs/decisions/ci-runtime-bundler-lock.md)
+   for why this stage updates its copied lockfile during the build.
 
 The image installs `redmine_banner` from the Seraph3000 `v0.5.3` tag.
 See [the Banner upgrade notes](docs/patch-notes/2026-10-banner-0.5.3-upgrade.md)

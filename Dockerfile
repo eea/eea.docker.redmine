@@ -259,6 +259,7 @@ RUN set -euo pipefail \
   && apt-get install -y --no-install-recommends python3 \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/* \
+  && printf "production:\n  adapter: mysql2\n\ntest:\n  adapter: mysql2\n" > ${REDMINE_LOCAL_PATH}/database.yml \
   && for gem_name in ci_reporter_minitest minitest-reporters mocha; do \
        if ! grep -Eq "^[[:space:]]*gem ['\\\"]${gem_name}['\\\"]" /usr/src/redmine/Gemfile; then \
          echo "gem '${gem_name}'" >> /usr/src/redmine/Gemfile; \
@@ -268,4 +269,5 @@ RUN set -euo pipefail \
   && /usr/local/bin/bundle config set path '/usr/local/bundle' \
   && /usr/local/bin/bundle config unset without || true \
   && /usr/local/bin/bundle config set without '' \
-  && /usr/local/bin/bundle install --jobs 4 --no-cache
+  && BUNDLE_FROZEN=false /usr/local/bin/bundle install --jobs 4 --no-cache \
+  && rm -f ${REDMINE_LOCAL_PATH}/database.yml

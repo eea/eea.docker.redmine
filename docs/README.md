@@ -6,6 +6,7 @@ This repository documentation is intentionally small and task-oriented.
 
 - `../README.md` — project entry point, build/runtime overview, operational shortcuts
 - `architecture/build-runtime-flow.md` — build → migrate → runtime contract and upgrade-safe flow
+- `decisions/ci-runtime-bundler-lock.md` — CI test gems, temporary database configuration, and Bundler lockfile handling
 - `patch-notes/2026-11-redmine-6.1.6-upgrade.md` — upgrade review, validation and rollout checks
 - `patch-notes/2026-11-ai-helper-3.13.1-upgrade.md` — AI Helper 3.9.0 → 3.13.1 compatibility, dependencies, migrations and #309624 scope
 - `patch-notes/2026-10-redmine-6.1.5-upgrade.md` — upgrade review, validation and rollout checks
