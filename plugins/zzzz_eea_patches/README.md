@@ -84,6 +84,9 @@ Badge selectors apply to issue reference links throughout Redmine (including
 wikis, checklists, related issues and Gantt labels). Visited/hovered links retain
 the badge, and closed links retain their strikethrough. They all use the shared
 generic palette rather than a separate set of per-name colors.
+The tracker stripe on an issue page targets its title directly. Subtask rows
+also use the `.subject` class, and Redmine's `idnt-*` rules set their padding
+to show parent/child depth; styling every descendant `.subject` flattens that tree.
 
 Local checks without Rails:
 

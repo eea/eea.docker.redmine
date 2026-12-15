@@ -39,7 +39,7 @@ a.issue[class*="taskman-tracker-color-"]::before {
 
 table.list.issues tr.issue[class*="taskman-tracker-color-"] td.tracker,
 div.issue.details[class*="taskman-tracker-color-"] .tracker.attribute .value,
-div.issue.details[class*="taskman-tracker-color-"] .subject {
+div.issue.details[class*="taskman-tracker-color-"] > div[data-controller="sticky-issue-header"] > .subject {
   border-inline-start: 4px solid var(--taskman-tracker-color, #0065ff);
   padding-inline-start: 6px;
 }

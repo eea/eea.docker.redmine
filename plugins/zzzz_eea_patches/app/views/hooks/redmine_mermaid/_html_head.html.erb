@@ -66,7 +66,7 @@ mermaid.initialize({ startOnLoad: false });
 
 const MERMAID_CODE_SELECTOR = 'pre > code[data-language="mermaid"], pre > code.language-mermaid, pre > code.mermaid';
 const MERMAID_BLOCK_SELECTOR = 'pre.mermaid:not([data-processed]), div.mermaid:not([data-processed])';
-const TEXTILE_PRE_SELECTOR = '.wiki div.pre-wrapper > pre:not([data-processed])';
+const TEXTILE_PRE_SELECTOR = '.wiki div.pre-wrapper > pre:not([data-processed]), .wiki-preview pre:not([data-processed])';
 const MERMAID_ANY_SELECTOR = [
   MERMAID_CODE_SELECTOR,
   MERMAID_BLOCK_SELECTOR,
@@ -100,6 +100,7 @@ function collectMermaidNodes(scope) {
   // CommonMark/Textile code blocks: <pre><code ...>...</code></pre>
   root.querySelectorAll(MERMAID_CODE_SELECTOR).forEach(function(code) {
     const pre = code.parentElement;
+    if ((pre.dataset && pre.dataset.processed) || pre.classList.contains('mermaid')) return;
     pre.classList.add('mermaid');
     pre.textContent = code.textContent;
     nodes.push(pre);
