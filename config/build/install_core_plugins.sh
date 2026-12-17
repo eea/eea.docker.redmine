@@ -37,5 +37,5 @@ cd "${REDMINE_PATH}/plugins/redmine_xls_export"
 git checkout 087afa403b34a32313e7761cd018879f05f19e3c
 cd ..
 
-git clone -b 1.0.0 https://github.com/eea/redmine_entra_id.git "${REDMINE_PATH}/plugins/entra_id"
+git clone -b 1.1.0 https://github.com/eea/redmine_entra_id.git "${REDMINE_PATH}/plugins/entra_id"
 git clone -b 3.13.1 https://github.com/haru/redmine_ai_helper.git "${REDMINE_PATH}/plugins/redmine_ai_helper"
