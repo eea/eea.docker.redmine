@@ -271,7 +271,17 @@ RUN set -euo pipefail \
 # entrypoint writes the boot-created files through the emptyDir symlink).
 RUN chmod 755 ${REDMINE_PATH}/config
 
-USER redmine
+# TMPDIR must point at the writable /var/local/redmine volume: with
+# readOnlyRootFilesystem, /tmp and /var/tmp sit on the read-only rootfs and
+# Dir.tmpdir raises when mini_magick loads at bundle require time.
+# BUNDLE_FROZEN pins runtime bundler to the baked Gemfile.lock (matches 1.2).
+ENV TMPDIR=/var/local/redmine/tmp
+ENV BUNDLE_FROZEN=true
+
+# Image default stays root, matching 6.1.7-1.x: the chart enforces non-root on
+# the web/jobs containers via runAsUser, while hook init containers (plugins-init)
+# rely on the image default user to create /work on the emptyDir.
+USER root
 
 ENTRYPOINT ["/start_redmine.sh"]
 CMD []
