@@ -25,6 +25,10 @@ ENV REDMINE_PATH=/usr/src/redmine \
 ARG RUBY_REQUIRED_PREFIX
 RUN ruby -e 'req = "'"${RUBY_REQUIRED_PREFIX}"'"; abort("Ruby #{req}x is required, got #{RUBY_VERSION}") unless RUBY_VERSION.start_with?(req)'
 
+# Build hosts may have broken or absent IPv6 egress; force IPv4 for apt so
+# image builds do not depend on the builder's IPv6 connectivity.
+RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99-force-ipv4
+
 # Optional: bake RedmineUP assets into the image.
 ARG PLUGINS_URL=
 ARG PLUGINS_USER=
@@ -48,14 +52,18 @@ COPY config/build/install_core_plugins.sh /usr/local/bin/install_core_plugins.sh
 COPY config/build/additionals_query_prepend.patch ${REDMINE_PATH}/config/build/additionals_query_prepend.patch
 COPY config/build/install_engine_integrations.rb /usr/local/bin/install_engine_integrations.rb
 
-# Stage 1: OS packages + open-source plugin checkout.
+FROM base AS build
+
+# Build stage: OS build toolchain + open-source plugin checkout.
 # Inputs: base Redmine image, build plugin installers/manifests, git refs.
-# Outputs: OS deps installed, OSS plugins checked out, optional paid assets embedded.
-# Why: create a deterministic source tree before dependency resolution.
+# Outputs: build toolchain installed, OSS plugins checked out, optional paid assets embedded.
+# Why: compile-time packages (build-essential, -dev headers) live here only,
+# so the runtime image carries no compiler toolchain CVE surface.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   --mount=type=cache,target=/var/lib/apt,sharing=locked \
   apt-get update -q \
-  && apt-get install -y --no-install-recommends build-essential curl unzip graphviz vim python3-pip cron rsyslog python3-setuptools systemctl default-libmysqlclient-dev libyaml-dev \
+  && apt-get upgrade -y -q \
+  && apt-get install -y --no-install-recommends git curl unzip build-essential default-libmysqlclient-dev libyaml-dev \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/* \
   && chmod 0755 /usr/local/bin/install_core_plugins.sh \
@@ -79,10 +87,10 @@ RUN chmod 700 /usr/local/bin/compose_gemfile_from_plugins.rb \
 RUN chown -R redmine:redmine ${REDMINE_PATH} ${REDMINE_LOCAL_PATH}
 
 
-FROM base AS gems
+FROM build AS gems
 
 # Keep this in its own stage so most app/config edits do not invalidate gem install cache.
-# Inputs: composed Gemfile from base stage.
+# Inputs: composed Gemfile from build stage.
 # Outputs: fully installed production bundle.
 # Why: maximize cache hits and keep runtime boot fast.
 RUN --mount=type=cache,target=/usr/local/bundle/cache \
@@ -105,9 +113,35 @@ FROM base AS runtime
 # Inputs: bundled gems + runtime scripts/config + custom migrations.
 # Outputs: runnable image with clear startup/migrate behavior.
 # Why: separate runtime concerns from build-time dependency work.
+#
+# Runtime OS packages: only what the entrypoint, crons and addon sync need at
+# boot (git+python3 for the repo-sync crons, curl+unzip for addon/asset sync,
+# cron+rsyslog+systemctl for root-mode deployments, graphviz for diagram
+# export). Upgraded as a set to pick up fixed CVEs; the build toolchain from
+# the build stage is deliberately not present here.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  apt-get update -q \
+  && apt-get upgrade -y -q \
+  && apt-get install -y --no-install-recommends git python3 curl unzip cron rsyslog graphviz systemctl \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY --from=gems /usr/local/bundle /usr/local/bundle
 COPY --from=gems /usr/src/redmine/Gemfile /usr/src/redmine/Gemfile
 COPY --from=gems /usr/src/redmine/Gemfile.lock /usr/src/redmine/Gemfile.lock
+
+# OSS plugins and themes checked out / embedded in the build stage.
+COPY --from=build ${REDMINE_PATH}/plugins ${REDMINE_PATH}/plugins
+COPY --from=build ${REDMINE_PATH}/themes ${REDMINE_PATH}/themes
+# Empty ownership placeholder created by install_core_plugins.sh (build
+# stage); the runtime repo-sync crons write git mirrors into it via the
+# /var/local/redmine volume.
+COPY --from=build ${REDMINE_LOCAL_PATH} ${REDMINE_LOCAL_PATH}
+
+# The build stage chowns the whole app tree redmine:redmine; the COPYs above
+# re-rooted parts of it, so restore the same ownership for the runtime.
+RUN chown -R redmine:redmine ${REDMINE_PATH} ${REDMINE_LOCAL_PATH}
 
 # Install eea cron tools
 COPY crons/ ${REDMINE_LOCAL_PATH}/crons
@@ -237,7 +271,17 @@ RUN set -euo pipefail \
 # entrypoint writes the boot-created files through the emptyDir symlink).
 RUN chmod 755 ${REDMINE_PATH}/config
 
-USER redmine
+# TMPDIR must point at the writable /var/local/redmine volume: with
+# readOnlyRootFilesystem, /tmp and /var/tmp sit on the read-only rootfs and
+# Dir.tmpdir raises when mini_magick loads at bundle require time.
+# BUNDLE_FROZEN pins runtime bundler to the baked Gemfile.lock (matches 1.2).
+ENV TMPDIR=/var/local/redmine/tmp
+ENV BUNDLE_FROZEN=true
+
+# Image default stays root, matching 6.1.7-1.x: the chart enforces non-root on
+# the web/jobs containers via runAsUser, while hook init containers (plugins-init)
+# rely on the image default user to create /work on the emptyDir.
+USER root
 
 ENTRYPOINT ["/start_redmine.sh"]
 CMD []
@@ -253,10 +297,12 @@ ENV BUNDLE_WITHOUT=
 ENV TMPDIR=/var/local/redmine/tmp
 ENV BUNDLE_FROZEN=true
 
-# CI-only additions (kept out of production runtime image)
+# CI-only additions (kept out of production runtime image).
+# The test bundle compiles native gems, so the build toolchain comes back in
+# this CI stage only.
 RUN set -euo pipefail \
   && apt-get update -q \
-  && apt-get install -y --no-install-recommends python3 \
+  && apt-get install -y --no-install-recommends python3 build-essential default-libmysqlclient-dev libyaml-dev \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/* \
   && printf "production:\n  adapter: mysql2\n\ntest:\n  adapter: mysql2\n" > ${REDMINE_LOCAL_PATH}/database.yml \
